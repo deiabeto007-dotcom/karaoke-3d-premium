@@ -515,6 +515,7 @@ h3.ph{font-size:20px;font-weight:800;margin-bottom:12px;display:flex;align-items
 #viz{position:absolute;left:0;right:0;top:-38px;height:38px;width:100%;pointer-events:none;opacity:.8}
 .rep1{position:relative}.rep1::after{content:"1";position:absolute;font-size:10px;font-weight:900;right:8px;top:7px}
 #mnav{display:none}
+#app.nobar #bar{display:none}
 @media(max-width:860px){#toasts{bottom:200px}.vh .b3{min-height:40px;padding:0 12px;font-size:14px}}
 @media(max-width:860px){
  #app{grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "bar" "mnav"}
@@ -924,7 +925,8 @@ media.addEventListener('error',()=>{if(!media.getAttribute('src'))return;const c
 function setPlayIcons(p){$('#playBtn use').setAttribute('href',p?'#i-pause':'#i-play');$('#sPlay use').setAttribute('href',p?'#i-pause':'#i-play')}
 function setSession(s){if(!('mediaSession' in navigator))return;try{const md={title:s.title,artist:s.artist||'',album:'Karaokê 3D Premium'};coverURL(s).then(u=>{try{navigator.mediaSession.metadata=new MediaMetadata(u?{...md,artwork:[{src:u,sizes:'512x512'}]}:md)}catch(e){}});
  const h={play:()=>M.play(),pause:()=>M.pause(),previoustrack:prev,nexttrack:()=>next(),seekbackward:()=>seekBy(-10),seekforward:()=>seekBy(10),seekto:d=>{M.currentTime=d.seekTime}};for(const k in h){try{navigator.mediaSession.setActionHandler(k,h[k])}catch(e){}}}catch(e){}}
-function updateNP(){const s=S.cur;if(!s)return;$('#bTitle').textContent=s.title;$('#bArtist').textContent=s.artist||'Artista desconhecido';
+function barVis(){$('#app').classList.toggle('nobar',!S.cur)}
+function updateNP(){barVis();const s=S.cur;if(!s)return;$('#bTitle').textContent=s.title;$('#bArtist').textContent=s.artist||'Artista desconhecido';
  const bc=$('#bCov');bc.style.background=grad((s.artist||'')+s.title);bc.textContent=initials(s.title);
  $('#sTitle').textContent=s.title;$('#sArtist').textContent=s.artist||'';const sc=$('#sCovS');sc.style.background=grad((s.artist||'')+s.title);sc.textContent=initials(s.title);$('#sCov').style.backgroundImage='';
  coverURL(s).then(u=>{if(!u||S.cur!==s)return;bc.innerHTML=`<img alt="" src="${u}">`;sc.innerHTML=`<img alt="" src="${u}">`;$('#sCov').style.backgroundImage=`url("${u}")`});
@@ -1065,7 +1067,7 @@ async function delSong(id){const s=songById(id);if(!s)return;if(!await confirmDl
  S.songs=S.songs.filter(x=>x.id!==id);const qi=S.queue.indexOf(id);S.queue=S.queue.filter(x=>x!==id);if(qi>=0&&qi<=S.qi)S.qi--;LS.set('queue',S.queue);
  for(const p of S.playlists){if(p.songs.includes(id)){p.songs=p.songs.filter(x=>x!==id);DB.put('playlists',p).catch(dbErr)}}
  P.queue=P.queue.filter(x=>x.songId!==id);saveParty();
- if(S.cur&&S.cur.id===id){M.pause();media.removeAttribute('src');media.load();S.cur=null;$('#bTitle').textContent='Nenhuma música';$('#bArtist').textContent='';$('#bCov').innerHTML=ic('music');Ly.reset(null)}
+ if(S.cur&&S.cur.id===id){M.pause();media.removeAttribute('src');media.load();S.cur=null;$('#bTitle').textContent='Nenhuma música';$('#bArtist').textContent='';$('#bCov').innerHTML=ic('music');Ly.reset(null);barVis()}
  renderAll();toast('Música excluída','ok');updateStorage()}
 
 /* ============ fila ============ */
@@ -1459,7 +1461,7 @@ $('#sLfs').oninput=e=>{S.set.lfs=parseFloat(e.target.value);saveSet();applySetti
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-sw]');if(!b)return;S.set.accent=+b.dataset.sw;saveSet();applySettings()});
 async function updateStorage(){let txt='Armazenamento local do navegador';try{if(navigator.storage&&navigator.storage.estimate){const e=await navigator.storage.estimate();const u=(e.usage||0)/1048576,q=(e.quota||0)/1048576;$('#stor .bar i').style.width=q?Math.min(100,u/q*100)+'%':'0';$('#storTxt').textContent=`${u.toFixed(0)} MB de ${q>=1024?(q/1024).toFixed(1)+' GB':q.toFixed(0)+' MB'}`;const pers=navigator.storage.persisted?await navigator.storage.persisted():false;txt=`${S.songs.length} música(s) · ${u.toFixed(1)} MB usados de ${q>=1024?(q/1024).toFixed(1)+' GB':q.toFixed(0)+' MB'} disponíveis. ${pers?'Armazenamento protegido contra limpeza automática.':'O navegador pode limpar dados se faltar espaço — faça backups.'}`}}catch(e){}if(DB.mem)txt='Atenção: o armazenamento local está bloqueado neste navegador. As músicas ficam só até fechar a página.';$('#storInfo').textContent=txt}
 async function persist(){try{if(navigator.storage&&navigator.storage.persist){const ok=await navigator.storage.persist();toast(ok?'Armazenamento protegido!':'O navegador não liberou a proteção agora. Faça backups regularmente.',ok?'ok':'');updateStorage()}else toast('Recurso indisponível neste navegador.')}catch(e){toast('Recurso indisponível neste navegador.')}}
-async function wipe(){if(!await confirmDlg('Apagar TODAS as músicas, letras, capas e playlists deste navegador? Isto não pode ser desfeito. Faça um backup antes.','Apagar tudo'))return;try{M.pause();media.removeAttribute('src');await DB.clear('songs');await DB.clear('blobs');await DB.clear('playlists');S.songs=[];S.playlists=[];S.queue=[];S.qi=-1;S.cur=null;LS.set('queue',[]);CV.clear();Ly.reset(null);$('#bTitle').textContent='Nenhuma música';$('#bArtist').textContent='Adicione suas músicas para começar';$('#bCov').innerHTML=ic('music');renderAll();updateStorage();toast('Biblioteca apagada','ok')}catch(e){dbErr(e)}}
+async function wipe(){if(!await confirmDlg('Apagar TODAS as músicas, letras, capas e playlists deste navegador? Isto não pode ser desfeito. Faça um backup antes.','Apagar tudo'))return;try{M.pause();media.removeAttribute('src');await DB.clear('songs');await DB.clear('blobs');await DB.clear('playlists');S.songs=[];S.playlists=[];S.queue=[];S.qi=-1;S.cur=null;LS.set('queue',[]);CV.clear();Ly.reset(null);$('#bTitle').textContent='Nenhuma música';$('#bArtist').textContent='Adicione suas músicas para começar';$('#bCov').innerHTML=ic('music');barVis();renderAll();updateStorage();toast('Biblioteca apagada','ok')}catch(e){dbErr(e)}}
 function castHelp(){openModal(`<h2>Mostrar na TV</h2><div style="display:grid;gap:12px">
 <div class="panel glass" style="box-shadow:none"><b>Chrome no computador</b><p class="mut" style="margin:4px 0 0">Menu ⋮ → <b>Transmitir…</b> → escolha a TV/Chromecast → Fontes: <b>Transmitir guia</b>. Depois abra a <b>Tela de karaokê</b> e toque em tela cheia.</p></div>
 <div class="panel glass" style="box-shadow:none"><b>Celular Android</b><p class="mut" style="margin:4px 0 0">Abra as configurações rápidas → <b>Transmitir tela</b> / <b>Smart View</b> / <b>Espelhar tela</b>. Gire o celular na horizontal e abra a Tela de karaokê.</p></div>
@@ -1515,7 +1517,7 @@ function renderAll(){renderLib();renderPl();renderParty();renderQueue();renderEd
  try{S.songs=await DB.all('songs');S.playlists=await DB.all('playlists')}catch(e){dbErr(e)}
  for(const s of S.songs)if(s.ai&&s.ai.state==='processing'){s.ai.state='review';s.ai.note='A análise foi interrompida (página fechada). Use “Preparar com IA” para recomeçar.';DB.put('songs',s).catch(()=>{})}
  S.queue=S.queue.filter(songById);LS.set('queue',S.queue);if(P.current){P.current=null;LS.set('party',P)}
- renderAll();updateStorage();Ly.reset(null);requestAnimationFrame(frame)})();
+ renderAll();updateStorage();Ly.reset(null);barVis();requestAnimationFrame(frame)})();
 }
 </script>
 </body>
